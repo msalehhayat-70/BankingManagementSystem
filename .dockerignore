@@ -1,0 +1,33 @@
+# .dockerignore — prevents Windows build artifacts from entering the Docker context
+# THIS IS THE KEY FIX:
+# Without this file, the Docker build context includes obj/project.assets.json
+# which was generated on Windows and contains paths like
+# 'C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages'
+# Those paths don't exist in Linux, causing the NuGet fallback folder error.
+
+# Exclude all build output directories
+**/bin/
+**/obj/
+
+# Exclude Visual Studio files
+**/.vs/
+**/*.user
+**/*.suo
+
+# Exclude database file (it's created by the container at runtime)
+**/*.db
+**/*.db-shm
+**/*.db-wal
+
+# Exclude git
+.git/
+.gitignore
+
+# Exclude the WinForms project files (only BankingApi goes into Docker)
+Forms/
+Models/
+Data/
+Services/
+Program.cs
+BankingManagementSystem.csproj
+BankingManagementSystem.sln

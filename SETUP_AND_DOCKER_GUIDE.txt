@@ -1,0 +1,262 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║   BANKING MANAGEMENT SYSTEM v3.0 — COMPLETE SETUP & DOCKER GUIDE           ║
+║   Platform: WinForms (.NET 8) + ASP.NET Core Web API + SQLite + Docker     ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ARCHITECTURE OVERVIEW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ┌─────────────────────────────────────┐
+  │  Windows Machine                    │
+  │                                     │
+  │  ┌──────────────────────────────┐   │
+  │  │  WinForms GUI (.NET 8)       │   │
+  │  │  BankingManagementSystem.exe │   │
+  │  │  Runs natively on Windows    │   │
+  │  │  Connects directly to SQLite │   │
+  │  └──────────────────────────────┘   │
+  │                                     │
+  │  ┌──────────────────────────────┐   │
+  │  │  Docker Desktop (optional)   │   │
+  │  │                              │   │
+  │  │  ┌────────────────────────┐  │   │
+  │  │  │ banking-api container  │  │   │
+  │  │  │ ASP.NET Core API       │  │   │
+  │  │  │ Port 5000              │  │   │
+  │  │  │ /app/data/banking.db   │  │   │
+  │  │  └────────────────────────┘  │   │
+  │  │          │                   │   │
+  │  │  ┌───────▼────────┐          │   │
+  │  │  │ banking_data   │          │   │
+  │  │  │ Docker Volume  │          │   │
+  │  │  │ (persists DB)  │          │   │
+  │  │  └────────────────┘          │   │
+  │  └──────────────────────────────┘   │
+  └─────────────────────────────────────┘
+
+  The WinForms app and Docker API are INDEPENDENT:
+  • Run EITHER the WinForms app standalone (F5 in Visual Studio)
+  • OR run the Docker API for headless/server deployment
+  • Both use the same SQLite schema and BankService logic
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PROJECT STRUCTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+BankingManagementSystem/
+│
+├── BankingManagementSystem.sln         ← Open in Visual Studio 2022
+├── BankingManagementSystem.csproj      ← WinForms app (.NET 8, Windows only)
+├── Program.cs                          ← Entry: DB init → Splash → Login
+│
+├── Models/
+│   ├── User.cs                         ← Account holder entity
+│   ├── Admin.cs                        ← Administrator entity (+ FullName)
+│   └── Transaction.cs                  ← Transaction entity
+│
+├── Data/
+│   └── BankingDbContext.cs             ← EF Core + SQLite, seeded admin
+│
+├── Services/
+│   └── BankService.cs                  ← ALL business logic (6 sections)
+│
+├── Forms/
+│   ├── SplashForm.cs                   ← 5-sec animated landing page
+│   ├── LoginForm.cs                    ← Login + "Register Admin" link
+│   ├── AdminSignupForm.cs              ← NEW: Admin registration form
+│   ├── AdminDashboardForm.cs           ← Admin panel (7 features)
+│   └── UserDashboardForm.cs            ← User panel (6 features)
+│
+├── BankingApi/                         ← Docker backend (ASP.NET Core API)
+│   ├── BankingApi.csproj
+│   ├── Program.cs                      ← API startup + Swagger
+│   ├── appsettings.json
+│   ├── Controllers/
+│   │   ├── AuthController.cs           ← POST /api/auth/admin|user
+│   │   ├── AccountsController.cs       ← CRUD /api/accounts
+│   │   ├── TransactionsController.cs   ← /api/transactions
+│   │   ├── AdminController.cs          ← /api/admin (profile, signup)
+│   │   └── HealthController.cs         ← GET /api/health
+│   ├── Models/
+│   │   └── ApiModels.cs                ← Entities + DTOs + Requests
+│   ├── Services/
+│   │   └── BankingService.cs           ← Same logic as WinForms BankService
+│   └── Data/
+│       └── BankingDbContext.cs         ← Same schema, reads DB_PATH env var
+│
+└── Docker/
+    ├── Dockerfile                      ← Multi-stage .NET 8 build
+    └── docker-compose.yml              ← Single-command startup + volume
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 1 — RUN WINFORMS APP (Visual Studio 2022)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Extract ZIP → double-click BankingManagementSystem.sln
+2. Visual Studio opens → NuGet packages restore automatically
+3. Press F5 or click ▶ Run
+4. Splash screen (5 seconds) → Login form appears
+5. Login: admin / admin123
+
+Default credentials:
+  Admin: admin / admin123
+  User:  create via Admin panel, then login with Account Number + PIN
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 2 — DOCKER SETUP (Run the API backend in a container)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PREREQUISITES:
+  • Docker Desktop for Windows: https://www.docker.com/products/docker-desktop/
+  • Install and start Docker Desktop before running any docker commands
+  • Ensure Docker Desktop is showing "Running" in the taskbar
+
+─────────────────────────────────────────────────────────────────────────────
+OPTION A — Docker Compose (RECOMMENDED — one command)
+─────────────────────────────────────────────────────────────────────────────
+
+Step 1: Open Command Prompt or PowerShell
+Step 2: Navigate to the project folder
+        cd C:\Projects\BankingManagementSystem
+
+Step 3: Start the API container
+        docker-compose -f Docker/docker-compose.yml up -d
+
+Step 4: Verify it's running
+        docker-compose -f Docker/docker-compose.yml ps
+
+Step 5: Test the API
+        Open browser: http://localhost:5000/api/health
+        Expected:     {"status":"healthy","timestamp":"...","version":"3.0"}
+
+Step 6: Open Swagger UI (interactive API browser)
+        http://localhost:5000/swagger
+
+Step 7: Stop the container
+        docker-compose -f Docker/docker-compose.yml down
+
+─────────────────────────────────────────────────────────────────────────────
+OPTION B — Manual Docker Commands
+─────────────────────────────────────────────────────────────────────────────
+
+# Build the image (run from project root)
+docker build -f Docker/Dockerfile -t banking-api .
+
+# Create named volume (data persists here)
+docker volume create banking_data
+
+# Run the container
+docker run -d \
+  --name banking-backend \
+  -p 5000:5000 \
+  -v banking_data:/app/data \
+  banking-api
+
+# Check logs
+docker logs banking-backend
+
+# Stop
+docker stop banking-backend
+
+# Remove container (volume and data still safe)
+docker rm banking-backend
+
+# Remove EVERYTHING including data (WARNING: deletes banking.db)
+docker stop banking-backend && docker rm banking-backend && docker volume rm banking_data
+
+─────────────────────────────────────────────────────────────────────────────
+DOCKER VOLUME — Where is banking.db stored?
+─────────────────────────────────────────────────────────────────────────────
+
+  Inside container:  /app/data/banking.db
+  On host (Windows): docker volume inspect banking_data
+                     → shows Mountpoint: C:\ProgramData\docker\volumes\banking_data\...
+
+  The volume persists across:
+    ✅ Container restarts
+    ✅ docker stop / docker start
+    ✅ docker rm (container deleted, volume survives)
+    ❌ docker volume rm banking_data (explicitly removes data)
+
+  To backup the database:
+    docker cp banking-backend:/app/data/banking.db ./banking_backup.db
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 3 — API ENDPOINTS REFERENCE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Base URL: http://localhost:5000
+
+HEALTH
+  GET  /api/health
+
+AUTHENTICATION
+  POST /api/auth/admin          Body: {"username":"admin","password":"admin123"}
+  POST /api/auth/user           Body: {"accountNumber":"...","pin":"1234"}
+
+ACCOUNTS (Admin)
+  GET    /api/accounts                    Get all accounts
+  GET    /api/accounts/{number}           Get single account
+  POST   /api/accounts                    Create account
+                                          Body: {"name":"Ali","initialDeposit":5000,"pin":"1234"}
+  DELETE /api/accounts/{number}           Delete account
+  GET    /api/accounts/balance/total      Total bank balance
+
+TRANSACTIONS
+  GET  /api/transactions                  All transactions (admin)
+  GET  /api/transactions/{accountNumber}  History for one account
+  POST /api/transactions/deposit          Body: {"accountNumber":"...","amount":1000}
+  POST /api/transactions/withdraw         Body: {"accountNumber":"...","amount":500}
+  POST /api/transactions/transfer         Body: {"fromAccount":"...","toAccount":"...","amount":200}
+
+ADMIN MANAGEMENT
+  POST /api/admin/register                Body: {"username":"newadmin","password":"pass123","fullName":"New Admin"}
+  PUT  /api/admin/username                Body: {"adminId":1,"newUsername":"admin2"}
+  PUT  /api/admin/password                Body: {"adminId":1,"currentPassword":"old","newPassword":"new123"}
+  PUT  /api/admin/user/name               Body: {"accountNumber":"...","newName":"Ali Khan"}
+  PUT  /api/admin/user/pin                Body: {"accountNumber":"...","currentPIN":"1234","newPIN":"5678"}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 4 — NEW FEATURES IN v3.0
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. CONFIRMATIONS — every action now shows a confirmation dialog before
+   proceeding. Destructive actions (Delete Account) show a detailed warning.
+
+2. ADMIN SIGNUP — click "New administrator? Register here →" on the login
+   screen. Fill Full Name, Username, Password (min 6 chars), Confirm Password.
+   Validates duplicate usernames. Success message shown on completion.
+
+3. ADMIN PROFILE EDIT — sidebar → "Edit Profile" → change username or
+   change password (requires current password verification).
+
+4. USER PROFILE EDIT — sidebar → "Edit Profile" → change display name or
+   change PIN (requires current PIN verification).
+
+5. DOCKER BACKEND — full ASP.NET Core REST API in BankingApi/. Run with
+   docker-compose up -d. Swagger UI at http://localhost:5000/swagger.
+   SQLite data persists in Docker named volume banking_data.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 5 — TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+WinForms build fails:
+  → Right-click Solution → Restore NuGet Packages → Ctrl+Shift+B
+
+Docker: "cannot connect to Docker daemon"
+  → Start Docker Desktop from the Start menu. Wait until it shows "Running"
+
+Docker: port 5000 already in use
+  → Change port: docker run -p 5001:5000 ... → access at http://localhost:5001
+
+Docker: container starts then stops immediately
+  → Run: docker logs banking-backend  to see the error
+
+Old banking.db has wrong schema (missing FullName column on Admins):
+  → Delete banking.db from bin\Debug\net8.0-windows\ and re-run
+  → EnsureCreated() will rebuild the schema fresh with the new column
+
+Login always fails with correct credentials:
+  → Delete banking.db and re-run. The seeded admin is recreated.

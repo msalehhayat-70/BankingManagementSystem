@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>BankingManagementSystem</AssemblyName>
+    <RootNamespace>BankingManagementSystem</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    IMPORTANT: Explicitly exclude the BankingApi subfolder.
+    The .NET SDK auto-includes all *.cs files recursively.
+    BankingApi is a separate ASP.NET Core project — its files use
+    Microsoft.AspNetCore types that do NOT exist in a WinForms project.
+    Without this exclusion VS shows 100+ CS0246 / CS0234 errors.
+  -->
+  <ItemGroup>
+    <Compile Remove="BankingApi\**" />
+    <Content Remove="BankingApi\**" />
+    <EmbeddedResource Remove="BankingApi\**" />
+    <None Remove="BankingApi\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore"        Version="8.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools"  Version="8.0.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

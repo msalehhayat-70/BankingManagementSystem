@@ -1,0 +1,41 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Banking Management System — Docker Compose
+#
+# Usage:
+#   Start:  docker-compose up -d
+#   Stop:   docker-compose down
+#   Logs:   docker-compose logs -f banking-api
+#   Shell:  docker-compose exec banking-api sh
+#
+# The banking.db file is stored in the Docker volume "banking_data"
+# and persists across container restarts and rebuilds.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  banking-api:
+    build:
+      context: ..
+      dockerfile: Docker/Dockerfile
+    container_name: banking-backend
+    ports:
+      - "5000:5000"           # API accessible at http://localhost:5000
+    volumes:
+      - banking_data:/app/data  # SQLite database persists here
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:5000
+      - DB_PATH=/app/data/banking.db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  banking_data:
+    name: banking_data
+    # Data stored at: docker volume inspect banking_data
